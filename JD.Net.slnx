@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JD.Net/JD.Net.csproj" />
+    <Project Path="src/JD.Net.Cli/JD.Net.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JD.Net.Tests/JD.Net.Tests.csproj" />
+  </Folder>
+</Solution>
