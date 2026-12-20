@@ -196,4 +196,50 @@ public sealed class JdNodeTests
         Assert.Contains(JdNode.Parse("""{"b": [2.0, 3], "a": 1}"""), set);
         Assert.DoesNotContain(JdNode.Parse("[2, 1]"), set);
     }
+
+    // --- ToJson & Round-Trip ---
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("   \n\t ", "")]
+    [InlineData("null", "null")]
+    [InlineData("true", "true")]
+    [InlineData("false", "false")]
+    [InlineData("\"\"", "\"\"")]
+    [InlineData("\"a\"", "\"a\"")]
+    [InlineData("\"hello\\nworld\"", "\"hello\\nworld\"")]
+    [InlineData("\"<a>&b\"", "\"<a>&b\"")]
+    [InlineData("0", "0")]
+    [InlineData("1", "1")]
+    [InlineData("1.0", "1")]
+    [InlineData("-42.5", "-42.5")]
+    [InlineData("[]", "[]")]
+    [InlineData("[ 1 , \"two\" , true , null ]", "[1,\"two\",true,null]")]
+    [InlineData("{}", "{}")]
+    [InlineData("""{"b": 2, "a": 1}""", """{"a":1,"b":2}""")]
+    [InlineData("""{"z": {"b": 2, "a": 1}, "a": [{"d": 4, "c": 3}]}""", """{"a":[{"c":3,"d":4}],"z":{"a":1,"b":2}}""")]
+    [InlineData("""{"a": 1, "a": 2}""", """{"a":2}""")]
+    public void ToJson_ProducesCanonicalJson(string input, string expected)
+    {
+        var actual = JdNode.Parse(input).ToJson();
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("false")]
+    [InlineData("\"hello\\n\\u2603\"")]
+    [InlineData("-42.5")]
+    [InlineData("""[1, "two", true, null, [3], {"b": 2, "a": 1}]""")]
+    [InlineData("""{"outer": {"y": [true, null, 3.5], "x": "ok"}}""")]
+    public void ToJson_RoundTrip_ProducesEqualNode(string input)
+    {
+        var original = JdNode.Parse(input);
+        var roundTripped = JdNode.Parse(original.ToJson());
+
+        Assert.Equal(original, roundTripped);
+    }
 }

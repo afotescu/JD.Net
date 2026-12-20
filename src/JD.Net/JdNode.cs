@@ -1,4 +1,7 @@
-﻿using System.Collections.Immutable;
+﻿using System.Buffers;
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace JD.Net;
@@ -88,13 +91,71 @@ public union JdNode(JdNull, JdVoid, JdArray, JdObject, string, double, bool) : I
         return FromElement(doc.RootElement);
     }
 
+    public string ToJson()
+    {
+        if (this is JdVoid)
+        {
+            return string.Empty;
+        }
+
+        var buffer = new ArrayBufferWriter<byte>();
+
+        using var writer = new Utf8JsonWriter(buffer,
+            new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+        WriteTo(writer);
+
+        writer.Flush();
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private void WriteTo(Utf8JsonWriter writer)
+    {
+        switch (this)
+        {
+            case JdObject jdObject:
+                writer.WriteStartObject();
+                foreach (var (key, value) in jdObject.Props.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(key);
+                    value.WriteTo(writer);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JdArray jdArray:
+                writer.WriteStartArray();
+                foreach (var item in jdArray.Items)
+                {
+                    item.WriteTo(writer);
+                }
+
+                writer.WriteEndArray();
+                break;
+            case JdVoid:
+                break;
+            case JdNull:
+                writer.WriteNullValue();
+                break;
+            case string s:
+                writer.WriteStringValue(s);
+                break;
+            case double d:
+                writer.WriteNumberValue(d);
+                break;
+            case bool b:
+                writer.WriteBooleanValue(b);
+                break;
+        }
+    }
+
     private static JdNode FromElement(JsonElement element)
     {
         return element.ValueKind switch
         {
-            JsonValueKind.Undefined => new JdVoid(),
             JsonValueKind.Object => ParseObject(element),
             JsonValueKind.Array => ParseArray(element),
+            JsonValueKind.Undefined => new JdVoid(),
             JsonValueKind.String => element.GetString() ?? throw new InvalidOperationException(),
             JsonValueKind.Number => element.GetDouble(),
             JsonValueKind.True => true,
@@ -155,7 +216,7 @@ public union JdNode(JdNull, JdVoid, JdArray, JdObject, string, double, bool) : I
     {
         return (Value != null ? Value.GetHashCode() : 0);
     }
-    
+
     public static bool operator ==(JdNode left, JdNode right) => left.Equals(right);
     public static bool operator !=(JdNode left, JdNode right) => !left.Equals(right);
 }
