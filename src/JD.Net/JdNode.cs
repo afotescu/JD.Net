@@ -214,7 +214,7 @@ public union JdNode(JdNull, JdVoid, JdArray, JdObject, string, double, bool) : I
 
     public override int GetHashCode()
     {
-        return (Value != null ? Value.GetHashCode() : 0);
+        return Value?.GetHashCode() ?? 0;
     }
 
     public static bool operator ==(JdNode left, JdNode right) => left.Equals(right);
