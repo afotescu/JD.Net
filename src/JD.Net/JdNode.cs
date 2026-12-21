@@ -109,6 +109,51 @@ public union JdNode(JdNull, JdVoid, JdArray, JdObject, string, double, bool) : I
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
+    public JdDiff Diff(JdNode other)
+    {
+        if (this == other) return JdDiff.Empty;
+
+        var accumulator = ImmutableArray.CreateBuilder<DiffElement>();
+
+        DiffInto(this, other, JdPath.Empty, accumulator);
+
+        return new JdDiff(accumulator.ToImmutable());
+    }
+
+    private static void DiffInto(JdNode self, JdNode other, JdPath path,
+        ImmutableArray<DiffElement>.Builder accumulator)
+    {
+        if (self == other) return;
+
+        if ((self, other) is not (JdObject a, JdObject b))
+        {
+            accumulator.Add(new DiffElement(path, [], self is JdVoid ? [] : [self], other is JdVoid ? [] : [other], []));
+            return;
+        }
+
+        foreach (var key in a.Props.Keys.Union(b.Props.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            var hasA = a.Props.TryGetValue(key, out var nodeA);
+            var hasB = b.Props.TryGetValue(key, out var nodeB);
+
+            var newPath = path.Append(key);
+
+            switch (hasA, hasB)
+            {
+                case (true, false):
+                    accumulator.Add(new DiffElement(newPath, [], [nodeA], [], []));
+                    break;
+                case (false, true):
+                    accumulator.Add(new DiffElement(newPath, [], [], [nodeB], []));
+                    break;
+                case (true, true):
+                    DiffInto(nodeA, nodeB, newPath, accumulator);
+                    break;
+            }
+        }
+    }
+
+
     private void WriteTo(Utf8JsonWriter writer)
     {
         switch (this)
