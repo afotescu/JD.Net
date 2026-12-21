@@ -4,4 +4,8 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="JD.Net.Tests" />
+  </ItemGroup>
+
 </Project>
